@@ -4,6 +4,11 @@
 #include <fstream>
 #include <sstream>
 #include <print>
+#include <charconv>
+#include <concepts>
+#include <optional>
+#include <string_view>
+#include <system_error>
 
 #define INPUT_FILE "input.txt"
 #define SAMPLE_FILE "sample.txt"
@@ -47,6 +52,36 @@ static inline std::vector<std::string> read_file_lines(std::string path){
     }
     return lines;
 }
+
+template <std::integral T> // In C++17, replace with: typename T
+std::optional<T> parse_int(std::string_view str, int base = 10) {
+    T value{};
+    const char* begin = str.data();
+    const char* end = begin + str.size();
+
+    auto [ptr, ec] = std::from_chars(begin, end, value, base);
+
+    // Ensure no error occurred AND the entire string was consumed
+    if (ec == std::errc{} && ptr == end) {
+        return value;
+    }
+    return std::nullopt;
+}
+
+template <std::integral T>
+static inline std::vector<T> read_file_lines_as_num(std::string path){
+    std::ifstream file{path};
+    sassert(file.is_open(), true);
+    std::string line;
+    std::vector<T> lines;
+    lines.reserve(4);
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
+        lines.emplace_back(parse_int<T>(line).value());
+    }
+    return lines;
+}
+
 static inline std::vector<std::vector<char>> read_file_line_chars(std::string path){
     const auto lines = read_file_lines(path);
     std::vector<std::vector<char>> lines_chars;
