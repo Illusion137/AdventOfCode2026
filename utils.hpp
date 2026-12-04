@@ -106,3 +106,13 @@ static inline void time_end(){
     std::chrono::duration<double, std::milli> duration = TIME_END - TIME_START;
     std::println("\033[0;34mProgram Time: {} ms\033[0m", duration.count());
 }
+
+struct PairHash {
+    template <typename T1, typename T2>
+    std::size_t operator()(const std::pair<T1, T2>& p) const {
+        auto h1 = std::hash<T1>{}(p.first);
+        auto h2 = std::hash<T2>{}(p.second);
+        
+        return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
+    }
+};
