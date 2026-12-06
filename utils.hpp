@@ -14,6 +14,15 @@
 #define SAMPLE_FILE "sample.txt"
 #define SAMPLE_FILE2 "sample2.txt"
 
+typedef int8_t i8;
+typedef uint8_t u8;
+typedef int16_t i16;
+typedef uint16_t u16;
+typedef int32_t i32;
+typedef uint32_t u32;
+typedef int64_t i64;
+typedef uint64_t u64;
+
 #define sassert(value, expected) {\
 if(value != expected) { std::println("\033[31m""Expected {}, but got: {}""\033[0m", expected, value); exit(1); }\
 }
@@ -116,3 +125,5 @@ struct PairHash {
         return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
     }
 };
+
+static inline uint32_t to_num(std::string str) { return std::stoul(str, NULL); }

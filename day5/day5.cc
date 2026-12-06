@@ -7,8 +7,6 @@
 #define SAMPLE_1 4268
 #define SAMPLE_2 35332647
 
-uint32_t to_num(std::string str) { return std::stoul(str, NULL); }
-
 struct Button { virtual uint32_t process(uint32_t value) const = 0; virtual ~Button() = default; };
 struct NumberButton: public Button {
     NumberButton(uint32_t n): number(n) {};
