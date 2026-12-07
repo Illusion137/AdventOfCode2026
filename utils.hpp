@@ -1,3 +1,5 @@
+#include <map>
+#include <scn/scan.h>
 #include <chrono>
 #include <string>
 #include <vector>
@@ -127,3 +129,24 @@ struct PairHash {
 };
 
 static inline uint32_t to_num(std::string str) { return std::stoul(str, NULL); }
+
+template<class K, class V>
+void multimap_erase(std::multimap<K, V> &multimap, const K &key, const V &value) {
+    auto [begin, end] = multimap.equal_range(key);
+    for (auto it = begin; it != end; ++it) {
+        if (it->second == value) {
+            multimap.erase(it);
+            break;
+        }
+    }
+}
+
+template<class K, class V>
+void multimap_erase_all(std::multimap<K, V> &multimap, const K &key, const V &value) {
+    auto [begin, end] = multimap.equal_range(key);
+    for (auto it = begin; it != end; ++it) {
+        if (it->second == value) {
+            multimap.erase(it);
+        }
+    }
+}

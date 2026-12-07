@@ -13,7 +13,7 @@ if (( $1 == 10 )); then
         clear;
     fi
 else
-    g++ -O3 -std=c++23 -Wall day$1.cc -o __program__;
+    g++ -O3 -std=c++23 -Wall day$1.cc -o __program__ -I/opt/homebrew/include -L/opt/homebrew/lib -lscn;
     if [ $? -eq 0 ]; then
         ./__program__
 
