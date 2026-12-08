@@ -1,134 +1,132 @@
 #include "../utils.hpp"
-#include <map>
-#include <queue>
 #include <unordered_map>
-#include <variant>
+#include <unordered_set>
+#include <vector>
 
 typedef std::pair<i32, i32> Coordinates;
 
 #define SAMPLE_1 Coordinates{10185, 13797}
 #define SAMPLE_2 -1
 
-struct LocationAt {
-    Coordinates coords;
-};
-struct LocationReference {
-    Coordinates offset;
-    std::string from_identifier;
-};
-struct LocationBetween {
-    std::string other_identifier_a;
-    std::string other_identifier_b;
-};
-typedef std::variant<LocationAt, LocationReference, LocationBetween> LocationInstruction;
-
-struct LocationInstructionWithDependencies {
-    std::unordered_map<std::string, LocationInstruction> location_instructions;
-    std::multimap<std::string, std::string> location_instruction_dependencies;
-    std::multimap<std::string, std::string> location_instruction_dependents;
+typedef std::vector<std::vector<double>> LocationInstructionEquations;
+struct XYLocationInstructionEquations {
+    std::unordered_map<std::string, u32> identifier_id_maps;
+    LocationInstructionEquations x_equations;
+    LocationInstructionEquations y_equations;
 };
 
-LocationInstructionWithDependencies get_location_instructions_with_dependencies(const std::string &path) {
-    std::unordered_map<std::string, LocationInstruction> location_instructions;
-    std::multimap<std::string, std::string> location_instruction_dependencies;
-    std::multimap<std::string, std::string> location_instruction_dependents;
-    
+std::unordered_set<std::string> collect_identifiers(const std::string &line) {
+    std::unordered_set<std::string> identifiers;
+    if(line.contains(" is at ")) {
+        auto scan = scn::scan<std::string, i32, i32>(line, "{} is at {}, {}");
+        if(!scan) exit(1);
+        auto [identifier, _, __] = scan->values();
+        identifiers.insert(identifier);
+    }
+    else if(line.contains(" from ")) {
+        auto scan = scn::scan<std::string, i32, i32, std::string>(line, "{} is {},{} from {}");
+        if(!scan) exit(1);
+        auto [identifier, _, __, from_identifier] = scan->values();
+        identifiers.insert(identifier);
+        identifiers.insert(from_identifier);
+    }
+    else { // between
+        auto scan = scn::scan<std::string, std::string, std::string>(line, "{} is between {} and {}");
+        if(!scan) exit(1);
+        auto [identifier, other_identifier_a, other_identifier_b] = scan->values();
+        identifiers.insert(identifier);
+        identifiers.insert(other_identifier_a);
+        identifiers.insert(other_identifier_b);
+    }
+    return identifiers;
+}
+
+XYLocationInstructionEquations get_xy_location_instruction_equations(const std::string &path) {
+    u32 set_id = 0;
+    std::unordered_map<std::string, u32> identifier_id_maps;
     const auto lines = read_file_lines(path);
+    
     for(const auto &line: lines) {
-        std::string identifier = line.substr(0, line.find_first_of(' '));
+        auto identifiers = collect_identifiers(line);
+        for(const auto &identifier: identifiers)
+            if(!identifier_id_maps.contains(identifier)) 
+                identifier_id_maps[identifier] = set_id++;
+    }
+
+    LocationInstructionEquations x_equations(set_id, std::vector<double>(set_id + 1, 0));
+    LocationInstructionEquations y_equations(set_id, std::vector<double>(set_id + 1, 0));
+
+    u32 row = 0;
+    for(const auto &line: lines) {
         if(line.contains(" is at ")) {
             auto scan = scn::scan<std::string, i32, i32>(line, "{} is at {}, {}");
             if(!scan) exit(1);
-            auto [_, coords_x, coords_y] = scan->values();
-            LocationAt at = {{coords_x, coords_y}};
-            location_instructions[identifier] = at;
+            auto [identifier, x_coord, y_coord] = scan->values();
+
+            auto id = identifier_id_maps[identifier];
+            
+            x_equations[row][id] = 1;
+            x_equations[row][x_equations[row].size() - 1] = x_coord;
+            
+            y_equations[row][id] = 1;
+            y_equations[row][y_equations[row].size() - 1] = y_coord;
         }
         else if(line.contains(" from ")) {
             auto scan = scn::scan<std::string, i32, i32, std::string>(line, "{} is {},{} from {}");
             if(!scan) exit(1);
-            auto [_, coords_x, coords_y, from_identifier] = scan->values();
-            LocationReference reference = {{coords_x, coords_y}, from_identifier};
-            location_instructions[identifier] = reference;
-            location_instruction_dependencies.emplace(identifier, from_identifier);
-            location_instruction_dependents.emplace(from_identifier, identifier);
+            auto [identifier, x_offest, y_offset, from_identifier] = scan->values();
+
+            auto id = identifier_id_maps[identifier];
+            auto from_id = identifier_id_maps[from_identifier];
+            
+            x_equations[row][id] = 1;
+            x_equations[row][from_id] = -1;
+            x_equations[row][x_equations[row].size() - 1] = x_offest;
+            
+            y_equations[row][id] = 1;
+            y_equations[row][from_id] = -1;
+            y_equations[row][y_equations[row].size() - 1] = y_offset;
         }
         else { // between
             auto scan = scn::scan<std::string, std::string, std::string>(line, "{} is between {} and {}");
             if(!scan) exit(1);
-            auto [_, other_identifier_a, other_identifier_b] = scan->values();
-            LocationBetween between = {other_identifier_a, other_identifier_b};
-            location_instructions[identifier] = between;
-            location_instruction_dependencies.emplace(identifier, other_identifier_a);
-            location_instruction_dependencies.emplace(identifier, other_identifier_b);
-            location_instruction_dependents.emplace(other_identifier_a, identifier);
-            location_instruction_dependents.emplace(other_identifier_b, identifier);
-
+            auto [identifier, other_identifier_a, other_identifier_b] = scan->values();
+            
+            auto id = identifier_id_maps[identifier];
+            auto other_id_a = identifier_id_maps[other_identifier_a];
+            auto other_id_b = identifier_id_maps[other_identifier_b];
+            
+            x_equations[row][id] = 2;
+            x_equations[row][other_id_a] = -1;
+            x_equations[row][other_id_b] = -1;
+            x_equations[row][x_equations[row].size() - 1] = 0;
+            
+            y_equations[row][id] = 2;
+            y_equations[row][other_id_a] = -1;
+            y_equations[row][other_id_b] = -1;
+            y_equations[row][y_equations[row].size() - 1] = 0;
         }
+        row++;
     }
-    return { location_instructions, location_instruction_dependencies, location_instruction_dependents };
+
+    return {std::move(identifier_id_maps), std::move(x_equations), std::move(y_equations)};
 }
 
-void insert_into_location_map(LocationInstructionWithDependencies &location_instructions_with_dependencies, std::unordered_map<std::string, Coordinates> &location_map, const std::string &identifier, LocationInstruction &instruction) {
-    if(instruction.index() == 0) location_map[identifier] = std::get<0>(instruction).coords;
-    if(instruction.index() == 1) {
-        const auto reference = std::get<1>(instruction);
-        const auto from_location = location_map.at(reference.from_identifier);
-        location_map[identifier] = {
-            from_location.first + reference.offset.first,
-            from_location.second + reference.offset.second
-        };
-    }
-    if(instruction.index() == 2) {
-        const auto between = std::get<2>(instruction);
-        const auto other_location_a = location_map.at(between.other_identifier_a);
-        const auto other_location_b = location_map.at(between.other_identifier_b);
-        location_map[identifier] = {
-            (other_location_a.first + other_location_b.first) / 2,
-            (other_location_a.second + other_location_b.second) / 2,
-        };
-    }
-}
-
-std::unordered_map<std::string, Coordinates> get_location_map(LocationInstructionWithDependencies &location_instructions_with_dependencies) {
-    std::unordered_map<std::string, Coordinates> location_map;
-    std::queue<std::string> queue;
-    for(const auto &[identifier, instruction]: location_instructions_with_dependencies.location_instructions)
-        if(instruction.index() == 0) queue.push(identifier);
-
-    while(!queue.empty()) {
-        const std::string identifier = queue.front();
-        queue.pop();
-        LocationInstruction instruction = location_instructions_with_dependencies.location_instructions.at(identifier);
-
-        auto range = location_instructions_with_dependencies.location_instruction_dependents.equal_range(identifier);
-        for (auto it = range.first; it != range.second; it++) {
-            const std::string &dependent_identifier = it->second;
-            multimap_erase(location_instructions_with_dependencies.location_instruction_dependencies, dependent_identifier, identifier);
-            if(location_instructions_with_dependencies.location_instruction_dependencies.count(dependent_identifier) == 0) {
-                queue.push(dependent_identifier);
-            }
-        }
-        
-        insert_into_location_map(location_instructions_with_dependencies, location_map, identifier, instruction);
-    }
-    return location_map;
+Coordinates solve(const XYLocationInstructionEquations &xy_location_instruction_equations, const std::string &identifier) {
+    const u32 identifier_id = xy_location_instruction_equations.identifier_id_maps.at(identifier);
+    const auto solution_x = solve_linear_system(xy_location_instruction_equations.x_equations);
+    const auto solution_y = solve_linear_system(xy_location_instruction_equations.y_equations);
+    return {solution_x[identifier_id], solution_y[identifier_id]};
 }
 
 Coordinates sol1(const std::string &path){
-    LocationInstructionWithDependencies location_instructions_with_dependencies = get_location_instructions_with_dependencies(path);
-    std::unordered_map<std::string, Coordinates> location_map = get_location_map(location_instructions_with_dependencies);
-    return location_map.at("SHOVEL");
+    const XYLocationInstructionEquations xy_location_instruction_equations = get_xy_location_instruction_equations(path);
+    return solve(xy_location_instruction_equations, "SHOVEL");
 }
 
 Coordinates sol2(const std::string &path){
-    LocationInstructionWithDependencies location_instructions_with_dependencies = get_location_instructions_with_dependencies(path);
-    std::unordered_map<std::string, Coordinates> location_map = get_location_map(location_instructions_with_dependencies);
-
-    // auto range = location_instructions_with_dependencies.location_instruction_dependencies.equal_range("X");
-    // for (auto it = range.first; it != range.second; it++) {
-    //     std::println("{}", it->second);
-    // }
-    return location_map.at("X");
+    const XYLocationInstructionEquations xy_location_instruction_equations = get_xy_location_instruction_equations(path);
+    return solve(xy_location_instruction_equations, "X");
 }
 
 int main(){

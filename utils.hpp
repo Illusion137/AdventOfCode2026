@@ -1,3 +1,5 @@
+#include <cmath>
+#include <limits>
 #include <map>
 #include <scn/scan.h>
 #include <chrono>
@@ -149,4 +151,43 @@ void multimap_erase_all(std::multimap<K, V> &multimap, const K &key, const V &va
             multimap.erase(it);
         }
     }
+}
+
+static std::vector<double> solve_linear_system(std::vector<std::vector<double>> aug) {
+    const int rows = (int)aug.size();
+    const int cols = (int)aug[0].size() - 1;
+
+    std::vector<int> pivot_col(rows, -1);
+    int pivot_row = 0;
+
+    for (int col = 0; col < cols && pivot_row < rows; col++) {
+        int best = pivot_row;
+        for (int r = pivot_row + 1; r < rows; r++)
+            if (std::abs(aug[r][col]) > std::abs(aug[best][col]))
+                best = r;
+
+        if (std::abs(aug[best][col]) < 1e-9) continue;
+
+        std::swap(aug[pivot_row], aug[best]);
+
+        const double scale = aug[pivot_row][col];
+        for (auto &v : aug[pivot_row]) v /= scale;
+
+        for (int r = 0; r < rows; r++) {
+            if (r == pivot_row || std::abs(aug[r][col]) < 1e-9) continue;
+            const double factor = aug[r][col];
+            for (int c = col; c <= cols; c++)
+                aug[r][c] -= factor * aug[pivot_row][c];
+        }
+
+        pivot_col[pivot_row] = col;
+        pivot_row++;
+    }
+
+    std::vector<double> solution(cols, std::numeric_limits<double>::quiet_NaN());
+    for (int r = 0; r < rows; r++)
+        if (pivot_col[r] != -1)
+            solution[pivot_col[r]] = aug[r][cols];
+
+    return solution;
 }
