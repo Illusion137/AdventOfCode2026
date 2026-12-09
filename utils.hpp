@@ -153,7 +153,7 @@ void multimap_erase_all(std::multimap<K, V> &multimap, const K &key, const V &va
     }
 }
 
-static std::vector<double> solve_linear_system(std::vector<std::vector<double>> aug) {
+static inline std::vector<double> solve_linear_system(std::vector<std::vector<double>> aug) {
     const int rows = (int)aug.size();
     const int cols = (int)aug[0].size() - 1;
 
